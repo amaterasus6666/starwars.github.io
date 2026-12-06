@@ -2,240 +2,464 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Star Wars: Space Defender</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; user-select: none; }
-  #game { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;600;700&display=swap');
 
-  /* ===== МЕНЮ ===== */
-  .screen {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; padding: 20px;
-    background: radial-gradient(ellipse at center, #0a0a2a 0%, #000 100%);
-    z-index: 10; gap: 14px;
+  :root {
+    --gold: #ffe81f;
+    --gold-dim: #d9a441;
+    --cyan: #00e5ff;
+    --red: #ff3b3b;
+    --green: #39ff88;
+    --bg: #02040a;
+    --panel: rgba(10, 14, 30, 0.75);
+    --border: rgba(255, 232, 31, 0.25);
   }
-  .hidden { display: none !important; }
-  h1 { font-size: 28px; letter-spacing: 2px; text-align: center; color: #ffe81f; text-shadow: 0 0 20px #ffe81f88; margin-bottom: 10px; }
-  h2 { font-size: 20px; color: #ffe81f; margin-bottom: 8px; }
-  .btn {
-    min-width: 220px; padding: 14px 22px; font-size: 17px; font-weight: 600;
-    background: linear-gradient(180deg, #1a1a3a, #0a0a20);
-    border: 2px solid #ffe81f; border-radius: 10px; color: #ffe81f;
-    cursor: pointer; transition: all .15s; letter-spacing: 1px;
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background: var(--bg);
+    font-family:'Rajdhani', 'Segoe UI', sans-serif; color:#e8ecff;
+    user-select:none; -webkit-user-select:none;
   }
-  .btn:active { transform: scale(.96); background: #ffe81f22; }
-  .btn:disabled { opacity: .35; border-color: #666; color: #666; }
-  .btn.buy { min-width: auto; padding: 8px 14px; font-size: 13px; }
-  .coin { color: #ffd700; font-weight: 700; }
+  #game { position:fixed; inset:0; }
 
-  /* ===== HUD ===== */
+  canvas { display:block; touch-action:none; }
+
+  /* ================= HUD ================= */
   #hud {
-    position: absolute; top: 0; left: 0; right: 0; padding: 10px 14px;
-    display: flex; justify-content: space-between; align-items: flex-start;
-    font-size: 14px; z-index: 5; pointer-events: none; text-shadow: 0 1px 4px #000;
+    position:absolute; top:0; left:0; right:0;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    z-index:5; pointer-events:none;
+    font-family:'Orbitron', sans-serif;
   }
-  #hud .col { display: flex; flex-direction: column; gap: 4px; }
-  #hud .right { text-align: right; }
-  #hpBar { width: 120px; height: 10px; background: #333; border-radius: 5px; overflow: hidden; margin-top: 2px; }
-  #hpFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2e2e, #ff6b6b); transition: width .15s; }
+  #hud .col { display:flex; flex-direction:column; gap:8px; }
+  #hud .right { text-align:right; align-items:flex-end; }
 
-  /* ===== CANVAS ===== */
-  #canvasWrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; touch-action: none; }
+  .hud-chip {
+    display:flex; align-items:center; gap:6px;
+    padding:6px 12px; border-radius:10px;
+    background: rgba(0, 10, 25, 0.55);
+    border:1px solid rgba(0, 229, 255, 0.25);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    font-size:13px; letter-spacing:1px;
+    box-shadow: 0 0 15px rgba(0,229,255,0.08);
+  }
+  .hud-chip .val { font-weight:700; font-size:16px; color: var(--gold); text-shadow: 0 0 8px var(--gold); }
+  .hud-chip.danger .val { color: var(--red); text-shadow: 0 0 8px var(--red); }
+  .hud-chip.cyan .val { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
 
-  /* ===== ЭКРАНЫ НАСТРОЕК / МАГАЗИНА ===== */
+  #hpBar {
+    width:140px; height:8px; border-radius:6px; overflow:hidden;
+    background: rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.1);
+    margin-top:2px;
+  }
+  #hpFill {
+    height:100%; width:100%;
+    background: linear-gradient(90deg, #ff3b3b, #ff8a3b, #ffe81f);
+    box-shadow: 0 0 12px #ff3b3b88;
+    transition: width 0.2s ease;
+  }
+
+  /* ================= Buttons ================= */
+  .btn {
+    position:relative;
+    min-width:240px; padding:16px 28px;
+    font-family:'Orbitron', sans-serif; font-size:16px; font-weight:700;
+    letter-spacing:3px; text-transform:uppercase;
+    color: var(--gold);
+    background: linear-gradient(135deg, rgba(255,232,31,0.08), rgba(0,229,255,0.05));
+    border:1.5px solid var(--gold);
+    border-radius:14px;
+    cursor:pointer; overflow:hidden;
+    transition: all 0.25s cubic-bezier(.2,.8,.2,1);
+    box-shadow: 0 0 20px rgba(255,232,31,0.15), inset 0 0 20px rgba(255,232,31,0.05);
+  }
+  .btn::before {
+    content:''; position:absolute; inset:0;
+    background: linear-gradient(90deg, transparent, rgba(255,232,31,0.3), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.6s;
+  }
+  .btn:hover::before { transform: translateX(100%); }
+  .btn:active {
+    transform: scale(0.96);
+    box-shadow: 0 0 40px rgba(255,232,31,0.4), inset 0 0 30px rgba(255,232,31,0.15);
+  }
+  .btn:disabled {
+    opacity:0.35; border-color:#555; color:#888; cursor:not-allowed;
+    box-shadow:none;
+  }
+  .btn.small {
+    min-width:auto; padding:10px 18px; font-size:13px; letter-spacing:2px;
+  }
+  .btn.danger {
+    color: var(--red); border-color: var(--red);
+    box-shadow: 0 0 20px rgba(255,59,59,0.15);
+  }
+  .btn.danger:active { box-shadow: 0 0 40px rgba(255,59,59,0.4); }
+
+  /* ================= Screens ================= */
+  .screen {
+    position:absolute; inset:0; z-index:10;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:16px; padding:24px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(0,80,120,0.35) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 100%, rgba(60,0,80,0.25) 0%, transparent 60%),
+      linear-gradient(180deg, #02040a 0%, #05020e 100%);
+    animation: fadeIn 0.35s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform: scale(0.98); } to { opacity:1; transform: scale(1); } }
+  .hidden { display:none !important; }
+
+  /* Звёздный фон меню (CSS) */
+  .screen::before {
+    content:''; position:absolute; inset:0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+      radial-gradient(1px 1px at 60% 70%, #fff, transparent),
+      radial-gradient(2px 2px at 80% 20%, #ffe81f, transparent),
+      radial-gradient(1px 1px at 40% 90%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 10% 60%, #00e5ff, transparent),
+      radial-gradient(1px 1px at 90% 50%, #fff, transparent),
+      radial-gradient(1px 1px at 30% 10%, #fff, transparent);
+    background-size: 250px 250px;
+    opacity: 0.6;
+    animation: starDrift 40s linear infinite;
+    pointer-events:none;
+  }
+  @keyframes starDrift { from { background-position: 0 0; } to { background-position: 250px 250px; } }
+
+  .logo {
+    font-family:'Orbitron', sans-serif;
+    font-size: clamp(26px, 7vw, 40px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-align:center;
+    text-shadow:
+      0 0 10px var(--gold),
+      0 0 30px rgba(255,232,31,0.5),
+      0 0 60px rgba(255,232,31,0.3);
+    animation: logoPulse 3s ease-in-out infinite;
+    line-height:1.1;
+  }
+  .logo span {
+    display:block;
+    font-size: clamp(11px, 2.5vw, 14px);
+    letter-spacing: 8px;
+    color: #00e5ff;
+    text-shadow: 0 0 10px var(--cyan);
+    margin-top: 8px;
+    font-weight: 500;
+  }
+  @keyframes logoPulse {
+    0%,100% { filter: brightness(1); }
+    50% { filter: brightness(1.25); }
+  }
+
+  .subtitle {
+    font-size: 15px; color: #9aa5c4; text-align:center;
+    max-width: 340px; line-height:1.5;
+  }
+
+  .balance {
+    display:flex; align-items:center; gap:8px;
+    padding:10px 20px; border-radius:12px;
+    background: rgba(0,10,25,0.6);
+    border:1px solid var(--border);
+    font-family:'Orbitron', sans-serif;
+    font-size:16px; letter-spacing:2px;
+    box-shadow: 0 0 20px rgba(255,232,31,0.1);
+  }
+  .balance .val { color: var(--gold); font-weight:700; text-shadow: 0 0 10px var(--gold); }
+
+  /* ================= Panels ================= */
   .panel {
-    width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto;
-    background: #0a0a20ee; border: 1px solid #ffe81f44; border-radius: 14px;
-    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    width:100%; max-width:520px; max-height:75vh; overflow-y:auto;
+    background: var(--panel);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:20px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    display:flex; flex-direction:column; gap:12px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dim) transparent;
   }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; background: #ffffff08; border-radius: 8px; }
-  .row .info { display: flex; flex-direction: column; gap: 2px; }
-  .row .info small { color: #aaa; font-size: 12px; }
+  .panel::-webkit-scrollbar { width:6px; }
+  .panel::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius:3px; }
 
-  /* Выбор корабля */
-  .ships { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .section-title {
+    font-family:'Orbitron', sans-serif;
+    font-size:14px; letter-spacing:3px;
+    color: var(--cyan); text-transform: uppercase;
+    padding:8px 0 4px;
+    border-bottom:1px solid rgba(0,229,255,0.2);
+    margin-top:6px;
+  }
+
+  .row {
+    display:flex; justify-content:space-between; align-items:center;
+    gap:12px; padding:12px 14px;
+    background: rgba(255,255,255,0.03);
+    border:1px solid rgba(255,255,255,0.06);
+    border-radius:12px;
+    transition: all 0.2s;
+  }
+  .row:hover { background: rgba(255,232,31,0.05); border-color: rgba(255,232,31,0.2); }
+  .row .info { display:flex; flex-direction:column; gap:3px; flex:1; min-width:0; }
+  .row .info b { font-family:'Orbitron', sans-serif; font-size:13px; letter-spacing:1px; color:#fff; }
+  .row .info small { font-size:12px; color:#8a94b0; }
+
+  /* Прогресс улучшений */
+  .lvl-dots { display:flex; gap:3px; margin-top:4px; }
+  .lvl-dots .dot {
+    width:16px; height:4px; border-radius:2px;
+    background: rgba(255,255,255,0.12);
+    transition: background 0.3s;
+  }
+  .lvl-dots .dot.on {
+    background: var(--gold);
+    box-shadow: 0 0 8px var(--gold);
+  }
+
+  /* ================= Ships ================= */
+  .ships { display:grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap:10px; }
   .shipCard {
-    width: 100px; padding: 10px; background: #ffffff08; border: 2px solid #333;
-    border-radius: 10px; cursor: pointer; text-align: center; font-size: 12px; transition: .15s;
+    padding:12px 8px; border-radius:14px;
+    background: rgba(255,255,255,0.03);
+    border:2px solid rgba(255,255,255,0.08);
+    cursor:pointer; text-align:center;
+    font-family:'Orbitron', sans-serif; font-size:11px; letter-spacing:1px;
+    transition: all 0.25s cubic-bezier(.2,.8,.2,1);
+    position:relative; overflow:hidden;
   }
-  .shipCard.active { border-color: #ffe81f; background: #ffe81f15; }
-  .shipCard canvas { width: 70px; height: 70px; display: block; margin: 0 auto 6px; }
-  .shipCard.locked { opacity: .45; }
-  .shipCard .lock { color: #ff6b6b; font-size: 11px; }
+  .shipCard:hover { transform: translateY(-2px); }
+  .shipCard.active {
+    border-color: var(--gold);
+    background: rgba(255,232,31,0.08);
+    box-shadow: 0 0 25px rgba(255,232,31,0.3), inset 0 0 20px rgba(255,232,31,0.05);
+  }
+  .shipCard.locked { opacity:0.5; }
+  .shipCard canvas { width:64px; height:64px; display:block; margin:0 auto 8px; filter: drop-shadow(0 0 8px currentColor); }
+  .shipCard .lock { color: var(--red); font-size:10px; margin-top:4px; display:block; }
 
-  /* Кнопка пауза / выход */
+  /* ================= Pause ================= */
   #pauseBtn {
-    position: absolute; top: 10px; right: 14px; z-index: 6;
-    width: 44px; height: 44px; border-radius: 50%; border: 2px solid #ffe81f88;
-    background: #000a; color: #ffe81f; font-size: 20px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
+    position:absolute;
+    top: calc(10px + env(safe-area-inset-top)); right:14px;
+    width:46px; height:46px; border-radius:12px;
+    border:1px solid var(--border);
+    background: rgba(0,10,25,0.6);
+    backdrop-filter: blur(8px);
+    color: var(--gold); font-size:18px;
+    cursor:pointer; z-index:6;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 0 20px rgba(255,232,31,0.15);
+    transition: all 0.2s;
   }
-  /* Мобильное управление */
-  #touchHint { position: absolute; bottom: 20px; width: 100%; text-align: center; font-size: 12px; color: #ffffff66; z-index: 4; pointer-events: none; }
-  .gameover { font-size: 22px; color: #ff4444; margin-bottom: 6px; }
-  .stats { font-size: 14px; color: #ccc; text-align: center; line-height: 1.6; }
+  #pauseBtn:active { transform: scale(0.9); }
+
+  /* ================= Game Over ================= */
+  .gameover-title {
+    font-family:'Orbitron', sans-serif;
+    font-size: clamp(24px, 6vw, 34px);
+    color: var(--red);
+    text-shadow: 0 0 20px var(--red), 0 0 40px rgba(255,59,59,0.5);
+    letter-spacing:4px; text-align:center;
+    animation: glitch 0.4s ease 1;
+  }
+  @keyframes glitch {
+    0%,100% { transform: translate(0); }
+    20% { transform: translate(-3px, 2px); }
+    40% { transform: translate(3px, -2px); }
+    60% { transform: translate(-2px, -1px); }
+    80% { transform: translate(2px, 1px); }
+  }
+  .stats-box {
+    background: rgba(0,10,25,0.6);
+    border:1px solid var(--border);
+    border-radius:16px; padding:18px 24px;
+    display:flex; flex-direction:column; gap:10px;
+    min-width:260px;
+    font-family:'Orbitron', sans-serif; font-size:14px;
+    backdrop-filter: blur(8px);
+  }
+  .stats-box .line { display:flex; justify-content:space-between; gap:20px; }
+  .stats-box .line span:last-child { color: var(--gold); font-weight:700; text-shadow: 0 0 8px var(--gold); }
+
+  /* ================= Touch hint ================= */
+  #touchHint {
+    position:absolute; bottom: calc(20px + env(safe-area-inset-bottom));
+    width:100%; text-align:center; font-size:12px; color:#ffffff55;
+    z-index:4; pointer-events:none;
+    font-family:'Orbitron', sans-serif; letter-spacing:2px;
+    animation: hintPulse 2s ease-in-out infinite;
+  }
+  @keyframes hintPulse { 0%,100% { opacity:0.4; } 50% { opacity:0.9; } }
+
+  /* ================= Floating coins ================= */
+  .float-coin {
+    position:absolute; pointer-events:none; z-index:7;
+    font-family:'Orbitron', sans-serif; font-weight:700;
+    color: var(--gold); font-size:16px;
+    text-shadow: 0 0 10px var(--gold);
+    animation: floatUp 1.2s ease-out forwards;
+  }
+  @keyframes floatUp {
+    from { opacity:1; transform: translateY(0) scale(1); }
+    to   { opacity:0; transform: translateY(-80px) scale(1.4); }
+  }
 </style>
 </head>
 <body>
-
 <div id="game">
-  <!-- ===== CANVAS ===== -->
-  <div id="canvasWrap"><canvas id="canvas"></canvas></div>
+  <canvas id="canvas"></canvas>
 
-  <!-- ===== HUD ===== -->
+  <!-- HUD -->
   <div id="hud" class="hidden">
     <div class="col">
-      <div>❤️ <span id="hpText">100</span></div>
+      <div class="hud-chip">
+        <span>❤</span><span class="val" id="hpText">100</span>
+      </div>
       <div id="hpBar"><div id="hpFill"></div></div>
-      <div>🌊 Волна: <span id="waveText">1</span></div>
+      <div class="hud-chip cyan">
+        <span>WAVE</span><span class="val" id="waveText">1</span>
+      </div>
     </div>
     <div class="col right">
-      <div class="coin">🪙 <span id="coinText">0</span></div>
-      <div>💀 Убийств: <span id="killText">0</span></div>
-      <div>🏆 Рекорд: <span id="bestText">0</span></div>
+      <div class="hud-chip">
+        <span>🪙</span><span class="val" id="coinText">0</span>
+      </div>
+      <div class="hud-chip danger">
+        <span>KILLS</span><span class="val" id="killText">0</span>
+      </div>
+      <div class="hud-chip">
+        <span>BEST</span><span class="val" id="bestText">0</span>
+      </div>
     </div>
   </div>
   <button id="pauseBtn" class="hidden">⏸</button>
-  <div id="touchHint" class="hidden">Управление: палец / мышь</div>
+  <div id="touchHint" class="hidden">УПРАВЛЕНИЕ: КАСАНИЕ / МЫШЬ</div>
 
-  <!-- ===== ГЛАВНОЕ МЕНЮ ===== -->
+  <!-- MENU -->
   <div id="menuScreen" class="screen">
-    <h1>STAR WARS<br><span style="font-size:16px;color:#fff">SPACE DEFENDER</span></h1>
-    <div class="coin" style="font-size:18px;margin-bottom:8px">🪙 Баланс: <span id="menuCoins">0</span></div>
-    <button class="btn" id="btnPlay">▶ ИГРАТЬ</button>
-    <button class="btn" id="btnShop">🛒 МАГАЗИН</button>
-    <button class="btn" id="btnSettings">⚙ НАСТРОЙКИ</button>
+    <div class="logo">STAR WARS<span>SPACE DEFENDER</span></div>
+    <div class="balance">🪙 <span class="val" id="menuCoins">0</span></div>
+    <button class="btn" id="btnPlay">▶ Играть</button>
+    <button class="btn" id="btnShop">🛒 Магазин</button>
+    <button class="btn" id="btnSettings">⚙ Настройки</button>
   </div>
 
-  <!-- ===== НАСТРОЙКИ ===== -->
+  <!-- SETTINGS -->
   <div id="settingsScreen" class="screen hidden">
-    <h2>⚙ НАСТРОЙКИ</h2>
+    <div class="logo" style="font-size:24px">НАСТРОЙКИ</div>
     <div class="panel">
       <div class="row">
-        <div class="info"><b>Звук</b><small>Эффекты выстрелов и взрывов</small></div>
-        <button class="btn buy" id="toggleSound">ВКЛ</button>
+        <div class="info"><b>🔊 Звук</b><small>Эффекты выстрелов и взрывов</small></div>
+        <button class="btn small" id="toggleSound">ВКЛ</button>
       </div>
       <div class="row">
-        <div class="info"><b>Вибрация</b><small>Отклик при попадании</small></div>
-        <button class="btn buy" id="toggleVibro">ВКЛ</button>
+        <div class="info"><b>📳 Вибрация</b><small>Отклик при попадании</small></div>
+        <button class="btn small" id="toggleVibro">ВКЛ</button>
       </div>
-      <h2 style="margin-top:8px">🚀 Внешний вид корабля</h2>
+      <div class="section-title">🚀 Корабль</div>
       <div class="ships" id="shipList"></div>
     </div>
-    <button class="btn" id="btnBackFromSettings">← НАЗАД</button>
+    <button class="btn small" id="btnBackFromSettings">← Назад</button>
   </div>
 
-  <!-- ===== МАГАЗИН ===== -->
+  <!-- SHOP -->
   <div id="shopScreen" class="screen hidden">
-    <h2>🛒 МАГАЗИН</h2>
-    <div class="coin" style="font-size:16px">🪙 Баланс: <span id="shopCoins">0</span></div>
+    <div class="logo" style="font-size:24px">МАГАЗИН</div>
+    <div class="balance">🪙 <span class="val" id="shopCoins">0</span></div>
     <div class="panel" id="shopList"></div>
-    <button class="btn" id="btnBackFromShop">← НАЗАД</button>
+    <button class="btn small" id="btnBackFromShop">← Назад</button>
   </div>
 
-  <!-- ===== ПАУЗА ===== -->
+  <!-- PAUSE -->
   <div id="pauseScreen" class="screen hidden">
-    <h2>⏸ ПАУЗА</h2>
-    <button class="btn" id="btnResume">▶ ПРОДОЛЖИТЬ</button>
-    <button class="btn" id="btnQuit">🏠 В МЕНЮ</button>
+    <div class="logo" style="font-size:24px">ПАУЗА</div>
+    <button class="btn" id="btnResume">▶ Продолжить</button>
+    <button class="btn danger" id="btnQuit">🏠 В меню</button>
   </div>
 
-  <!-- ===== GAME OVER ===== -->
+  <!-- GAME OVER -->
   <div id="gameoverScreen" class="screen hidden">
-    <div class="gameover">💥 КОРАБЛЬ УНИЧТОЖЕН</div>
-    <div class="stats" id="gameoverStats"></div>
-    <button class="btn" id="btnRestart">🔄 ИГРАТЬ СНОВА</button>
-    <button class="btn" id="btnGameoverMenu">🏠 В МЕНЮ</button>
+    <div class="gameover-title">КОРАБЛЬ УНИЧТОЖЕН</div>
+    <div class="stats-box" id="gameoverStats"></div>
+    <button class="btn" id="btnRestart">🔄 Играть снова</button>
+    <button class="btn danger small" id="btnGameoverMenu">🏠 В меню</button>
   </div>
 </div>
 
 <script>
-/* =========================================================
-   STAR WARS: SPACE DEFENDER
-   Telegram Mini App — single file game
-   ========================================================= */
 'use strict';
-
-/* ---------- TELEGRAM ---------- */
+/* =========================================================
+   STAR WARS: SPACE DEFENDER — Modern Edition
+   ========================================================= */
 const tg = window.Telegram?.WebApp;
-if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#000000'); }
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#02040a'); tg.setBackgroundColor?.('#02040a'); }
 
-/* ---------- STORAGE (persist) ---------- */
-const STORE_KEY = 'sw_sd_save_v1';
-let save = {
-  coins: 0,
-  best: 0,
-  ship: 'falcon',          // текущий корабль
-  ownedShips: ['falcon'],
-  upgrades: { damage: 0, fireRate: 0, hp: 0, speed: 0 },
-  sound: true,
-  vibro: true
-};
-function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s) save = { ...save, ...s }; } catch(e){}
-}
-function persist() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch(e){}
-  if (tg?.CloudStorage) {
-    // необязательно: облачное сохранение
-  }
-}
-loadSave();
-
-/* ---------- DEFINITIONS: КОРАБЛИ ---------- */
-const SHIPS = {
-  falcon:   { name: 'Тысячелетний сокол', price: 0,     color: '#c8c8c8', shape: 'falcon',   hpBonus: 0,  speedBonus: 0,  desc: 'Классика. Сбалансирован.' },
-  xwing:    { name: 'X-Wing',              price: 300,   color: '#e8e8e8', shape: 'xwing',    hpBonus: 10, speedBonus: 15, desc: 'Быстрый и манёвренный.' },
-  tie:      { name: 'TIE Fighter',         price: 600,   color: '#888',    shape: 'tie',      hpBonus: 0,  speedBonus: 30, desc: 'Очень быстрый, но хрупкий.' },
-  destroyer:{ name: 'Star Destroyer',      price: 1500,  color: '#9aa7b8', shape: 'destroyer',hpBonus: 50, speedBonus: -10,desc: 'Тяжёлый. Много HP.' }
-};
-
-/* ---------- DEFINITIONS: УЛУЧШЕНИЯ ---------- */
-const UPGRADES = {
-  damage:   { name: 'Урон',       basePrice: 100, step: 1, max: 5, desc: 'Увеличивает урон лазера',          icon: '⚔' },
-  fireRate: { name: 'Скорострел', basePrice: 120, step: 1, max: 5, desc: 'Уменьшает задержку между выстрелами', icon: '⏱' },
-  hp:       { name: 'Броня',      basePrice: 150, step: 1, max: 5, desc: 'Увеличивает максимальный HP',       icon: '🛡' },
-  speed:    { name: 'Двигатель',  basePrice: 130, step: 1, max: 5, desc: 'Увеличивает скорость корабля',      icon: '💨' }
-};
-function upgradePrice(key) {
-  const u = UPGRADES[key]; const lvl = save.upgrades[key] || 0;
-  return u.basePrice + lvl * u.basePrice; // простая прогрессия
-}
-
-/* ---------- DOM ---------- */
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
 const ctx = canvas.getContext('2d');
 
-/* ---------- РАЗМЕР CANVAS ---------- */
-let W = 0, H = 0;
-function resizeCanvas() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+/* ---------- Размер + DPR ---------- */
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
-  canvas.style.width = W + 'px';
-  canvas.style.height = H + 'px';
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-window.addEventListener('resize', resizeCanvas);
-resizeCanvas();
+window.addEventListener('resize', resize);
+resize();
 
-/* ---------- ЗВУК (WebAudio, без файлов) ---------- */
-const AudioCtx = window.AudioContext || window.webkitAudioContext;
+/* ---------- Сохранение ---------- */
+const STORE_KEY = 'sw_sd_modern_v2';
+let save = {
+  coins: 0, best: 0, ship: 'falcon', ownedShips: ['falcon'],
+  upgrades: { damage: 0, fireRate: 0, hp: 0, speed: 0 },
+  sound: true, vibro: true
+};
+try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s) save = { ...save, ...s }; } catch(e){}
+function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch(e){} }
+
+/* ---------- Корабли ---------- */
+const SHIPS = {
+  falcon:    { name:'FALCON',    price:0,    color:'#c8d0e0', shape:'falcon',    hpBonus:0,  speedBonus:0,   desc:'Сбалансированный' },
+  xwing:     { name:'X-WING',    price:300,  color:'#ffe81f', shape:'xwing',     hpBonus:10, speedBonus:15,  desc:'Быстрый и манёвренный' },
+  tie:       { name:'TIE',       price:600,  color:'#00e5ff', shape:'tie',       hpBonus:0,  speedBonus:30,  desc:'Очень быстрый, хрупкий' },
+  destroyer: { name:'DESTROYER', price:1500, color:'#a0b0c8', shape:'destroyer', hpBonus:50, speedBonus:-10, desc:'Тяжёлый, много HP' }
+};
+
+/* ---------- Улучшения ---------- */
+const UPGRADES = {
+  damage:   { name:'УРОН',       basePrice:100, max:5, desc:'Урон лазера',      icon:'⚔' },
+  fireRate: { name:'СКОРОСТРЕЛ', basePrice:120, max:5, desc:'Скорость стрельбы', icon:'⚡' },
+  hp:       { name:'БРОНЯ',      basePrice:150, max:5, desc:'Максимальный HP',   icon:'🛡' },
+  speed:    { name:'ДВИГАТЕЛЬ',  basePrice:130, max:5, desc:'Скорость полёта',   icon:'💨' }
+};
+const upgradePrice = k => UPGRADES[k].basePrice + (save.upgrades[k] || 0) * UPGRADES[k].basePrice;
+
+/* ---------- Звук ---------- */
 let audioCtx = null;
-function beep(freq, dur, type = 'square', vol = 0.05) {
+function beep(freq, dur, type='square', vol=0.05) {
   if (!save.sound) return;
   try {
-    if (!audioCtx) audioCtx = new AudioCtx();
+    if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.value = vol;
+    o.type = type; o.frequency.value = freq; g.gain.value = vol;
     o.connect(g); g.connect(audioCtx.destination);
     o.start();
     g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
@@ -245,79 +469,67 @@ function beep(freq, dur, type = 'square', vol = 0.05) {
 function vibrate(ms) { if (save.vibro && navigator.vibrate) navigator.vibrate(ms); }
 
 /* =========================================================
-   ИГРОВОЙ ДВИЖОК
+   GAME STATE
    ========================================================= */
 const Game = {
-  running: false,
-  paused: false,
-  over: false,
-  player: null,
-  bullets: [],
-  enemies: [],
-  enemyBullets: [],
-  particles: [],
-  stars: [],
-  spawnTimer: 0,
-  wave: 1,
-  kills: 0,
-  earnedCoins: 0,
-  time: 0,
-  lastTime: 0,
-  input: { x: 0, y: 0, active: false }
+  running:false, paused:false, over:false,
+  player:null, bullets:[], enemies:[], enemyBullets:[], particles:[],
+  stars:[], nebulas:[], spawnTimer:0, wave:1, kills:0, earned:0,
+  time:0, lastTime:0, shake:0, flash:0,
+  input:{active:false}
 };
 
-/* ---------- Стартовые параметры корабля ---------- */
-function buildPlayer() {
-  const ship = SHIPS[save.ship];
-  const u = save.upgrades;
-  const maxHp = 100 + u.hp * 25 + (ship.hpBonus || 0);
-  const speed = 4 + u.speed * 0.6 + (ship.speedBonus || 0) * 0.05;
-  return {
-    x: W / 2,
-    y: H - 90,
-    r: 18,
-    hp: maxHp,
-    maxHp,
-    speed: Math.max(2.5, speed),
-    damage: 1 + u.damage,
-    fireDelay: Math.max(90, 300 - u.fireRate * 30), // ms
-    lastShot: 0,
-    color: ship.color,
-    shape: ship.shape,
-    invuln: 0
-  };
-}
-
-/* ---------- Инициализация звёзд ---------- */
+/* ---------- Слои звёзд для параллакса ---------- */
 function initStars() {
   Game.stars = [];
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; i < 160; i++) {
+    const layer = Math.random();
     Game.stars.push({
-      x: Math.random() * W,
-      y: Math.random() * H,
-      z: Math.random() * 2 + 0.3,
-      s: Math.random() * 1.6 + 0.3
+      x: Math.random() * W, y: Math.random() * H,
+      z: layer,
+      s: 0.4 + layer * 1.8,
+      speed: 20 + layer * 160,
+      twinkle: Math.random() * Math.PI * 2
+    });
+  }
+  // Туманности
+  Game.nebulas = [];
+  for (let i = 0; i < 3; i++) {
+    Game.nebulas.push({
+      x: Math.random() * W, y: Math.random() * H,
+      r: 120 + Math.random() * 180,
+      hue: [200, 280, 320][i],
+      speed: 5 + Math.random() * 10
     });
   }
 }
 
-/* ---------- Старт игры ---------- */
+/* ---------- Игрок ---------- */
+function buildPlayer() {
+  const ship = SHIPS[save.ship], u = save.upgrades;
+  const maxHp = 100 + u.hp * 25 + (ship.hpBonus || 0);
+  const speed = 4 + u.speed * 0.6 + (ship.speedBonus || 0) * 0.05;
+  return {
+    x: W/2, y: H - 100, r: 18,
+    hp: maxHp, maxHp,
+    speed: Math.max(2.5, speed),
+    damage: 1 + u.damage,
+    fireDelay: Math.max(80, 280 - u.fireRate * 28),
+    lastShot: 0,
+    color: ship.color, shape: ship.shape,
+    invuln: 0, tilt: 0
+  };
+}
+
+/* ---------- Старт ---------- */
 function startGame() {
-  Game.running = true;
-  Game.paused = false;
-  Game.over = false;
+  Game.running = true; Game.paused = false; Game.over = false;
   Game.player = buildPlayer();
-  Game.bullets = [];
-  Game.enemies = [];
-  Game.enemyBullets = [];
-  Game.particles = [];
-  Game.spawnTimer = 0;
-  Game.wave = 1;
-  Game.kills = 0;
-  Game.earnedCoins = 0;
-  Game.time = 0;
-  Game.lastTime = performance.now();
+  Game.bullets = []; Game.enemies = []; Game.enemyBullets = []; Game.particles = [];
+  Game.spawnTimer = 0; Game.wave = 1; Game.kills = 0; Game.earned = 0;
+  Game.time = 0; Game.shake = 0; Game.flash = 0;
   initStars();
+  Game.lastTime = performance.now();
   showScreen(null);
   $('hud').classList.remove('hidden');
   $('pauseBtn').classList.remove('hidden');
@@ -327,59 +539,49 @@ function startGame() {
 }
 
 /* =========================================================
-   УПРАВЛЕНИЕ
+   INPUT
    ========================================================= */
 function pointerMove(clientX, clientY) {
   if (!Game.player) return;
-  Game.player.x = Math.max(20, Math.min(W - 20, clientX));
-  Game.player.y = Math.max(40, Math.min(H - 20, clientY - 30));
+  const p = Game.player;
+  const targetX = Math.max(24, Math.min(W - 24, clientX));
+  const targetY = Math.max(60, Math.min(H - 24, clientY - 30));
+  p.tilt = (targetX - p.x) * 0.005;
+  p.x = targetX; p.y = targetY;
 }
-canvas.addEventListener('pointerdown', e => {
-  Game.input.active = true;
-  pointerMove(e.clientX, e.clientY);
-});
-canvas.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse' || Game.input.active) pointerMove(e.clientX, e.clientY);
-});
+canvas.addEventListener('pointerdown', e => { Game.input.active = true; pointerMove(e.clientX, e.clientY); });
+canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || Game.input.active) pointerMove(e.clientX, e.clientY); });
 canvas.addEventListener('pointerup', () => Game.input.active = false);
 canvas.addEventListener('pointercancel', () => Game.input.active = false);
 
-/* ---------- Клавиатура (десктоп) ---------- */
 const keys = {};
-window.addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'Escape' && Game.running) togglePause();
-});
-window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Escape' && Game.running) togglePause(); });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-function handleKeyboardMovement(dt) {
+function handleKeys(dt) {
   if (!Game.player) return;
   const p = Game.player;
   let dx = 0, dy = 0;
-  if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
-  if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
-  if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
-  if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+  if (keys['ArrowLeft']||keys['KeyA']) dx--;
+  if (keys['ArrowRight']||keys['KeyD']) dx++;
+  if (keys['ArrowUp']||keys['KeyW']) dy--;
+  if (keys['ArrowDown']||keys['KeyS']) dy++;
   if (dx || dy) {
     const len = Math.hypot(dx, dy);
-    p.x += (dx / len) * p.speed * dt * 60;
-    p.y += (dy / len) * p.speed * dt * 60;
-    p.x = Math.max(20, Math.min(W - 20, p.x));
-    p.y = Math.max(40, Math.min(H - 20, p.y));
+    p.x = Math.max(24, Math.min(W-24, p.x + dx/len * p.speed * dt * 60));
+    p.y = Math.max(60, Math.min(H-24, p.y + dy/len * p.speed * dt * 60));
+    p.tilt = dx * 0.1;
   }
 }
 
 /* =========================================================
-   ГЛАВНЫЙ ЦИКЛ
+   LOOP
    ========================================================= */
 function loop(now) {
   if (!Game.running) return;
-  const dt = Math.min((now - Game.lastTime) / 1000, 0.05); // сек
+  const dt = Math.min((now - Game.lastTime) / 1000, 0.05);
   Game.lastTime = now;
-
-  if (!Game.paused && !Game.over) {
-    update(dt, now);
-  }
+  if (!Game.paused && !Game.over) update(dt, now);
   render();
   if (Game.running) requestAnimationFrame(loop);
 }
@@ -389,106 +591,101 @@ function loop(now) {
    ========================================================= */
 function update(dt, now) {
   Game.time += dt;
+  Game.wave = 1 + Math.floor(Game.time / 20);
   const p = Game.player;
 
-  // волна
-  Game.wave = 1 + Math.floor(Game.time / 20);
+  handleKeys(dt);
 
-  // движение с клавиатуры
-  handleKeyboardMovement(dt);
-
-  // стрельба игрока
+  // стрельба
   if (now - p.lastShot > p.fireDelay) {
     p.lastShot = now;
-    Game.bullets.push({ x: p.x, y: p.y - 22, vx: 0, vy: -750, dmg: p.damage, r: 3 });
-    beep(880, 0.05, 'square', 0.03);
+    Game.bullets.push({ x:p.x, y:p.y-22, vx:0, vy:-780, dmg:p.damage, r:3, trail:[] });
+    beep(880, 0.04, 'square', 0.025);
   }
 
-  // неуязвимость
   if (p.invuln > 0) p.invuln -= dt;
+  p.tilt *= 0.9;
 
   // звёзды
   for (const s of Game.stars) {
-    s.y += (30 + s.z * 60) * dt * 2;
-    if (s.y > H) { s.y = -2; s.x = Math.random() * W; }
+    s.y += s.speed * dt;
+    s.twinkle += dt * 4;
+    if (s.y > H + 2) { s.y = -2; s.x = Math.random() * W; }
+  }
+  // туманности
+  for (const n of Game.nebulas) {
+    n.y += n.speed * dt;
+    if (n.y - n.r > H) { n.y = -n.r; n.x = Math.random() * W; }
   }
 
   // пули игрока
-  for (let i = Game.bullets.length - 1; i >= 0; i--) {
+  for (let i = Game.bullets.length-1; i >= 0; i--) {
     const b = Game.bullets[i];
-    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.trail.push({ x:b.x, y:b.y });
+    if (b.trail.length > 6) b.trail.shift();
+    b.y += b.vy * dt;
     if (b.y < -20) Game.bullets.splice(i, 1);
   }
 
-  // спавн врагов (сложность растёт)
+  // спавн
   Game.spawnTimer -= dt;
   if (Game.spawnTimer <= 0) {
-    const base = Math.max(0.25, 1.2 - Game.wave * 0.08);
-    Game.spawnTimer = base * (0.7 + Math.random() * 0.6);
+    Game.spawnTimer = Math.max(0.25, 1.2 - Game.wave * 0.08) * (0.7 + Math.random()*0.6);
     spawnEnemy();
   }
 
   // враги
-  for (let i = Game.enemies.length - 1; i >= 0; i--) {
+  for (let i = Game.enemies.length-1; i >= 0; i--) {
     const e = Game.enemies[i];
-    e.x += e.vx * dt;
-    e.y += e.vy * dt;
-    // отскок от стен
+    e.x += e.vx * dt; e.y += e.vy * dt;
+    e.rot = (e.rot || 0) + dt * 0.5;
     if (e.x < e.r || e.x > W - e.r) e.vx *= -1;
-    if (e.y > H + 40) { Game.enemies.splice(i, 1); continue; }
+    if (e.y > H + 40) { Game.enemies.splice(i,1); continue; }
 
-    // стрельба врага
     if (e.type !== 'asteroid') {
       e.shootTimer -= dt;
       if (e.shootTimer <= 0) {
-        e.shootTimer = 1.2 + Math.random() * 1.5 - Game.wave * 0.05;
-        if (e.shootTimer < 0.4) e.shootTimer = 0.4;
+        e.shootTimer = Math.max(0.4, 1.4 - Game.wave * 0.05);
         const ang = Math.atan2(p.y - e.y, p.x - e.x);
-        Game.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 220, vy: Math.sin(ang) * 220, r: 4 });
-        beep(220, 0.06, 'sawtooth', 0.02);
+        Game.enemyBullets.push({ x:e.x, y:e.y, vx:Math.cos(ang)*240, vy:Math.sin(ang)*240, r:4 });
+        beep(200, 0.05, 'sawtooth', 0.02);
       }
     }
-
-    // столкновение с игроком
     const d = Math.hypot(e.x - p.x, e.y - p.y);
     if (d < e.r + p.r && p.invuln <= 0) {
       damagePlayer(e.dmg || 15);
-      explode(e.x, e.y, e.color, 12);
+      explode(e.x, e.y, e.color, 16);
       Game.enemies.splice(i, 1);
     }
   }
 
-  // пули врага
-  for (let i = Game.enemyBullets.length - 1; i >= 0; i--) {
+  // пули врагов
+  for (let i = Game.enemyBullets.length-1; i >= 0; i--) {
     const b = Game.enemyBullets[i];
     b.x += b.vx * dt; b.y += b.vy * dt;
-    if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) {
-      Game.enemyBullets.splice(i, 1); continue;
-    }
-    const d = Math.hypot(b.x - p.x, b.y - p.y);
-    if (d < p.r + b.r && p.invuln <= 0) {
+    if (b.x < -20 || b.x > W+20 || b.y < -20 || b.y > H+20) { Game.enemyBullets.splice(i,1); continue; }
+    if (Math.hypot(b.x - p.x, b.y - p.y) < p.r + b.r && p.invuln <= 0) {
       damagePlayer(8);
       Game.enemyBullets.splice(i, 1);
     }
   }
 
-  // столкновение пуль игрока с врагами
-  for (let i = Game.bullets.length - 1; i >= 0; i--) {
+  // попадания пуль
+  for (let i = Game.bullets.length-1; i >= 0; i--) {
     const b = Game.bullets[i];
     let hit = false;
-    for (let j = Game.enemies.length - 1; j >= 0; j--) {
+    for (let j = Game.enemies.length-1; j >= 0; j--) {
       const e = Game.enemies[j];
-      const d = Math.hypot(b.x - e.x, b.y - e.y);
-      if (d < e.r + b.r) {
+      if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) {
         e.hp -= b.dmg;
         hit = true;
-        explode(b.x, b.y, '#ffe81f', 4);
+        explode(b.x, b.y, '#ffe81f', 5);
         if (e.hp <= 0) {
-          // убит
           Game.kills++;
-          Game.earnedCoins += e.reward;
+          Game.earned += e.reward;
           save.coins += e.reward;
-          explode(e.x, e.y, e.color, 18);
+          explode(e.x, e.y, e.color, 22);
+          floatCoin(e.x, e.y, e.reward);
           beep(120, 0.15, 'sawtooth', 0.05);
           vibrate(20);
           Game.enemies.splice(j, 1);
@@ -500,7 +697,7 @@ function update(dt, now) {
   }
 
   // частицы
-  for (let i = Game.particles.length - 1; i >= 0; i--) {
+  for (let i = Game.particles.length-1; i >= 0; i--) {
     const pt = Game.particles[i];
     pt.x += pt.vx * dt; pt.y += pt.vy * dt;
     pt.vx *= 0.96; pt.vy *= 0.96;
@@ -508,64 +705,58 @@ function update(dt, now) {
     if (pt.life <= 0) Game.particles.splice(i, 1);
   }
 
-  // HUD
-  updateHud();
+  // тряска / вспышка
+  if (Game.shake > 0) Game.shake = Math.max(0, Game.shake - dt * 3);
+  if (Game.flash > 0) Game.flash = Math.max(0, Game.flash - dt * 4);
 
-  // сохранение рекорда на лету
-  if (Game.kills > save.best) { save.best = Game.kills; }
+  if (Game.kills > save.best) save.best = Game.kills;
+  updateHud();
 }
 
-/* ---------- Спавн врага ---------- */
 function spawnEnemy() {
-  const r = Math.random();
-  const wave = Game.wave;
+  const r = Math.random(), wave = Game.wave;
   let type, hp, r0, color, reward, dmg, vy;
+  if (r < 0.5) { type='tie'; hp=2+Math.floor(wave/3); r0=16; color='#9fb0c0'; reward=5; dmg=15; vy=60+wave*6; }
+  else if (r < 0.8) { type='interceptor'; hp=3+Math.floor(wave/2); r0=14; color='#ffb74d'; reward=10; dmg=20; vy=100+wave*8; }
+  else { type='asteroid'; hp=5+wave; r0=24+Math.random()*10; color='#7a6a55'; reward=15; dmg=25; vy=70+wave*4; }
 
-  if (r < 0.5) {
-    // TIE fighter — базовый
-    type = 'tie'; hp = 2 + Math.floor(wave / 3); r0 = 16; color = '#9fb0c0'; reward = 5; dmg = 15; vy = 60 + wave * 6;
-  } else if (r < 0.8) {
-    // Interceptor — быстрый, стреляет
-    type = 'interceptor'; hp = 3 + Math.floor(wave / 2); r0 = 14; color = '#c0a060'; reward = 10; dmg = 20; vy = 100 + wave * 8;
-  } else {
-    // Asteroid — не стреляет, много hp
-    type = 'asteroid'; hp = 5 + wave; r0 = 24 + Math.random() * 10; color = '#7a6a55'; reward = 15; dmg = 25; vy = 70 + wave * 4;
-  }
-
-  const x = r0 + Math.random() * (W - r0 * 2);
   Game.enemies.push({
-    x, y: -40, r: r0, hp, maxHp: hp, color, type, reward, dmg,
-    vx: (Math.random() - 0.5) * 80,
-    vy,
-    shootTimer: 0.8 + Math.random()
+    x: r0 + Math.random()*(W - r0*2), y: -40, r:r0, hp, maxHp:hp, color, type, reward, dmg,
+    vx: (Math.random()-0.5)*100, vy, rot:0, shootTimer: 0.8 + Math.random()
   });
 }
 
-/* ---------- Урон игроку ---------- */
 function damagePlayer(amount) {
   const p = Game.player;
   p.hp -= amount;
-  p.invuln = 0.6;
+  p.invuln = 0.7;
+  Game.shake = 1;
+  Game.flash = 0.8;
   vibrate(40);
   beep(160, 0.1, 'sawtooth', 0.06);
   if (p.hp <= 0) { p.hp = 0; gameOver(); }
 }
 
-/* ---------- Взрыв ---------- */
 function explode(x, y, color, count) {
   for (let i = 0; i < count; i++) {
-    const ang = Math.random() * Math.PI * 2;
-    const sp = Math.random() * 220 + 40;
+    const a = Math.random()*Math.PI*2, sp = Math.random()*280+50;
     Game.particles.push({
-      x, y,
-      vx: Math.cos(ang) * sp,
-      vy: Math.sin(ang) * sp,
-      life: 0.4 + Math.random() * 0.5,
-      maxLife: 0.9,
-      color,
-      r: Math.random() * 3 + 1
+      x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+      life: 0.4 + Math.random()*0.6, maxLife: 1,
+      color, r: Math.random()*3+1, glow:true
     });
   }
+}
+
+function floatCoin(x, y, amount) {
+  const el = document.createElement('div');
+  el.className = 'float-coin';
+  el.textContent = `+${amount}🪙`;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.transform = 'translate(-50%, -50%)';
+  document.getElementById('game').appendChild(el);
+  setTimeout(() => el.remove(), 1200);
 }
 
 /* =========================================================
@@ -573,14 +764,37 @@ function explode(x, y, color, count) {
    ========================================================= */
 function render() {
   // фон
-  ctx.fillStyle = '#000';
+  ctx.fillStyle = '#02040a';
   ctx.fillRect(0, 0, W, H);
+
+  // тряска
+  if (Game.shake > 0) {
+    const s = Game.shake * 8;
+    ctx.save();
+    ctx.translate((Math.random()-0.5)*s, (Math.random()-0.5)*s);
+  }
+
+  // туманности
+  for (const n of Game.nebulas) {
+    const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r);
+    g.addColorStop(0, `hsla(${n.hue}, 100%, 50%, 0.15)`);
+    g.addColorStop(1, `hsla(${n.hue}, 100%, 50%, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI*2); ctx.fill();
+  }
 
   // звёзды
   for (const s of Game.stars) {
-    ctx.globalAlpha = 0.4 + s.z * 0.3;
-    ctx.fillStyle = s.z > 1.5 ? '#fff' : '#aac';
-    ctx.fillRect(s.x, s.y, s.s, s.s * (1 + s.z * 0.5));
+    const alpha = 0.3 + Math.abs(Math.sin(s.twinkle)) * 0.7;
+    ctx.globalAlpha = alpha * (0.4 + s.z * 0.6);
+    ctx.fillStyle = s.z > 0.7 ? '#ffffff' : (s.z > 0.4 ? '#aaccff' : '#8899cc');
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.s * 0.5, 0, Math.PI*2);
+    ctx.fill();
+    if (s.z > 0.8) {
+      ctx.shadowBlur = 6; ctx.shadowColor = '#fff';
+      ctx.fill(); ctx.shadowBlur = 0;
+    }
   }
   ctx.globalAlpha = 1;
 
@@ -588,44 +802,62 @@ function render() {
   for (const pt of Game.particles) {
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
     ctx.fillStyle = pt.color;
+    ctx.shadowColor = pt.color;
+    ctx.shadowBlur = pt.glow ? 12 : 0;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI*2);
     ctx.fill();
   }
+  ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
 
-  // пули игрока
+  // пули игрока (с трейлом)
   for (const b of Game.bullets) {
-    ctx.fillStyle = '#ffe81f';
-    ctx.shadowColor = '#ffe81f'; ctx.shadowBlur = 10;
-    ctx.fillRect(b.x - 2, b.y - 6, 4, 12);
+    for (let i = 0; i < b.trail.length; i++) {
+      const t = b.trail[i];
+      ctx.globalAlpha = i / b.trail.length * 0.6;
+      ctx.fillStyle = '#ffe81f';
+      ctx.beginPath(); ctx.arc(t.x, t.y, 2, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff5a0';
+    ctx.shadowColor = '#ffe81f'; ctx.shadowBlur = 15;
+    ctx.fillRect(b.x - 2, b.y - 8, 4, 14);
     ctx.shadowBlur = 0;
   }
 
   // пули врагов
   for (const b of Game.enemyBullets) {
-    ctx.fillStyle = '#ff4a4a';
-    ctx.shadowColor = '#ff4a4a'; ctx.shadowBlur = 8;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff5555';
+    ctx.shadowColor = '#ff2222'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fill();
     ctx.shadowBlur = 0;
   }
 
   // враги
   for (const e of Game.enemies) {
     drawEnemy(e);
-    // hp bar
     if (e.hp < e.maxHp) {
       const w = e.r * 2;
-      ctx.fillStyle = '#300';
-      ctx.fillRect(e.x - w / 2, e.y - e.r - 8, w, 3);
-      ctx.fillStyle = '#f44';
-      ctx.fillRect(e.x - w / 2, e.y - e.r - 8, w * (e.hp / e.maxHp), 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(e.x - w/2, e.y - e.r - 8, w, 3);
+      ctx.fillStyle = '#ff3b3b';
+      ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = 6;
+      ctx.fillRect(e.x - w/2, e.y - e.r - 8, w * (e.hp/e.maxHp), 3);
+      ctx.shadowBlur = 0;
     }
   }
 
   // игрок
-  if (Game.player && !Game.over) {
-    drawPlayer(Game.player);
+  if (Game.player && !Game.over) drawPlayer(Game.player);
+
+  // restore shake
+  if (Game.shake > 0) ctx.restore();
+
+  // вспышка урона
+  if (Game.flash > 0) {
+    ctx.fillStyle = `rgba(255, 40, 40, ${Game.flash * 0.3})`;
+    ctx.fillRect(0, 0, W, H);
   }
 }
 
@@ -633,55 +865,48 @@ function render() {
 function drawPlayer(p) {
   ctx.save();
   ctx.translate(p.x, p.y);
-  // мигание при неуязвимости
+  ctx.rotate(p.tilt);
   if (p.invuln > 0) ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(p.invuln * 30));
 
-  const c = p.color;
-  // пламя двигателя
-  const flame = 10 + Math.random() * 8;
-  const g = ctx.createLinearGradient(0, 15, 0, 15 + flame);
-  g.addColorStop(0, '#ffae00'); g.addColorStop(1, '#ff000000');
+  // двигатель
+  const flame = 12 + Math.random() * 10;
+  const g = ctx.createLinearGradient(0, 16, 0, 16 + flame);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.3, '#00e5ff');
+  g.addColorStop(1, 'rgba(0,229,255,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.moveTo(-6, 15); ctx.lineTo(0, 15 + flame); ctx.lineTo(6, 15);
+  ctx.moveTo(-7, 16); ctx.lineTo(0, 16 + flame); ctx.lineTo(7, 16);
   ctx.closePath(); ctx.fill();
 
-  ctx.fillStyle = c;
-  ctx.strokeStyle = '#333';
+  // корабль
+  ctx.fillStyle = p.color;
+  ctx.strokeStyle = '#fff';
   ctx.lineWidth = 1.5;
+  ctx.shadowColor = p.color; ctx.shadowBlur = 20;
 
   if (p.shape === 'falcon') {
-    // Миллениум сокол — круглая тарелка
-    ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#666';
-    ctx.fillRect(-p.r, -3, p.r * 2, 6);
+    ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#4a5268'; ctx.fillRect(-p.r, -3, p.r*2, 6);
     ctx.fillStyle = '#ffe81f';
-    ctx.beginPath(); ctx.arc(-8, -6, 3, 0, Math.PI * 2); ctx.arc(8, -6, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-8, -6, 3, 0, Math.PI*2); ctx.arc(8, -6, 3, 0, Math.PI*2); ctx.fill();
   } else if (p.shape === 'xwing') {
-    // X-Wing — крест
     ctx.beginPath();
-    ctx.moveTo(0, -p.r);
-    ctx.lineTo(p.r, p.r);
-    ctx.lineTo(0, p.r * 0.5);
-    ctx.lineTo(-p.r, p.r);
+    ctx.moveTo(0,-p.r); ctx.lineTo(p.r,p.r); ctx.lineTo(0,p.r*0.5); ctx.lineTo(-p.r,p.r);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#c00';
-    ctx.fillRect(-2, -p.r, 4, p.r * 2);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#c00'; ctx.fillRect(-2, -p.r, 4, p.r*2);
   } else if (p.shape === 'tie') {
-    // TIE — две панели
-    ctx.fillRect(-p.r, -p.r * 0.6, 6, p.r * 1.2);
-    ctx.fillRect(p.r - 6, -p.r * 0.6, 6, p.r * 1.2);
-    ctx.beginPath(); ctx.arc(0, 0, p.r * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillRect(-p.r, -p.r*0.6, 6, p.r*1.2);
+    ctx.fillRect(p.r-6, -p.r*0.6, 6, p.r*1.2);
+    ctx.beginPath(); ctx.arc(0, 0, p.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
   } else if (p.shape === 'destroyer') {
-    // Star Destroyer — треугольник
     ctx.beginPath();
-    ctx.moveTo(0, -p.r);
-    ctx.lineTo(p.r, p.r * 0.7);
-    ctx.lineTo(0, p.r * 0.4);
-    ctx.lineTo(-p.r, p.r * 0.7);
+    ctx.moveTo(0,-p.r); ctx.lineTo(p.r, p.r*0.7); ctx.lineTo(0, p.r*0.4); ctx.lineTo(-p.r, p.r*0.7);
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-
+  ctx.shadowBlur = 0;
   ctx.restore();
 }
 
@@ -690,42 +915,42 @@ function drawEnemy(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.fillStyle = e.color;
-  ctx.strokeStyle = '#222';
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
   ctx.lineWidth = 1.5;
+  ctx.shadowColor = e.color; ctx.shadowBlur = 12;
 
   if (e.type === 'tie') {
-    ctx.fillRect(-e.r, -e.r * 0.6, 5, e.r * 1.2);
-    ctx.fillRect(e.r - 5, -e.r * 0.6, 5, e.r * 1.2);
-    ctx.beginPath(); ctx.arc(0, 0, e.r * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillRect(-e.r, -e.r*0.6, 5, e.r*1.2);
+    ctx.fillRect(e.r-5, -e.r*0.6, 5, e.r*1.2);
+    ctx.beginPath(); ctx.arc(0, 0, e.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
   } else if (e.type === 'interceptor') {
+    ctx.rotate(e.rot);
     ctx.beginPath();
-    ctx.moveTo(0, -e.r);
-    ctx.lineTo(e.r, e.r * 0.8);
-    ctx.lineTo(0, e.r * 0.3);
-    ctx.lineTo(-e.r, e.r * 0.8);
+    ctx.moveTo(0,-e.r); ctx.lineTo(e.r, e.r*0.8); ctx.lineTo(0, e.r*0.3); ctx.lineTo(-e.r, e.r*0.8);
     ctx.closePath(); ctx.fill(); ctx.stroke();
   } else {
-    // asteroid — неровный круг
     ctx.beginPath();
+    const seed = Math.floor(e.x + e.y);
     for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const rr = e.r * (0.8 + Math.random() * 0.3);
-      const x = Math.cos(ang) * rr, y = Math.sin(ang) * rr;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      const ang = (i/8)*Math.PI*2;
+      const rr = e.r * (0.8 + ((Math.sin(seed + i) + 1) * 0.15));
+      const x = Math.cos(ang)*rr, y = Math.sin(ang)*rr;
+      i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  ctx.shadowBlur = 0;
   ctx.restore();
 }
 
 /* =========================================================
-   HUD / ЭКРАНЫ
+   HUD / SCREENS
    ========================================================= */
 function updateHud() {
   const p = Game.player;
   if (!p) return;
   $('hpText').textContent = Math.ceil(p.hp);
-  $('hpFill').style.width = (p.hp / p.maxHp * 100) + '%';
+  $('hpFill').style.width = (p.hp/p.maxHp*100) + '%';
   $('waveText').textContent = Game.wave;
   $('coinText').textContent = save.coins;
   $('killText').textContent = Game.kills;
@@ -736,12 +961,11 @@ function showScreen(id) {
   ['menuScreen','settingsScreen','shopScreen','pauseScreen','gameoverScreen'].forEach(s => {
     $(s).classList.toggle('hidden', s !== id);
   });
-  if (id === 'menuScreen') { $('menuCoins').textContent = save.coins; }
-  if (id === 'shopScreen') { renderShop(); }
-  if (id === 'settingsScreen') { renderSettings(); }
+  if (id === 'menuScreen') $('menuCoins').textContent = save.coins;
+  if (id === 'shopScreen') renderShop();
+  if (id === 'settingsScreen') renderSettings();
 }
 
-/* ---------- ПАУЗА ---------- */
 function togglePause() {
   if (!Game.running || Game.over) return;
   Game.paused = !Game.paused;
@@ -749,7 +973,6 @@ function togglePause() {
   else { showScreen(null); Game.lastTime = performance.now(); }
 }
 
-/* ---------- GAME OVER ---------- */
 function gameOver() {
   Game.over = true;
   Game.running = false;
@@ -757,166 +980,148 @@ function gameOver() {
   $('hud').classList.add('hidden');
   $('pauseBtn').classList.add('hidden');
   $('touchHint').classList.add('hidden');
-  $('gameoverStats').innerHTML =
-    `Волна: <b>${Game.wave}</b><br>` +
-    `Убийств: <b>${Game.kills}</b><br>` +
-    `Заработано: <b class="coin">🪙 ${Game.earnedCoins}</b><br>` +
-    `Всего монет: <b class="coin">🪙 ${save.coins}</b>`;
+  $('gameoverStats').innerHTML = `
+    <div class="line"><span>Волна</span><span>${Game.wave}</span></div>
+    <div class="line"><span>Убийств</span><span>${Game.kills}</span></div>
+    <div class="line"><span>Заработано</span><span>🪙 ${Game.earned}</span></div>
+    <div class="line"><span>Всего монет</span><span>🪙 ${save.coins}</span></div>
+    <div class="line"><span>Рекорд</span><span>${save.best}</span></div>
+  `;
   showScreen('gameoverScreen');
 }
 
 /* =========================================================
-   МАГАЗИН
+   SHOP
    ========================================================= */
 function renderShop() {
   $('shopCoins').textContent = save.coins;
   const list = $('shopList');
   list.innerHTML = '';
 
-  // улучшения
-  for (const key in UPGRADES) {
-    const u = UPGRADES[key];
-    const lvl = save.upgrades[key] || 0;
-    const maxed = lvl >= u.max;
-    const price = upgradePrice(key);
-    const canBuy = !maxed && save.coins >= price;
+  const t1 = document.createElement('div');
+  t1.className = 'section-title'; t1.textContent = '⚡ Улучшения';
+  list.appendChild(t1);
 
+  for (const key in UPGRADES) {
+    const u = UPGRADES[key], lvl = save.upgrades[key] || 0;
+    const maxed = lvl >= u.max, price = upgradePrice(key);
+    const canBuy = !maxed && save.coins >= price;
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = `
       <div class="info">
-        <b>${u.icon} ${u.name} — ур. ${lvl}/${u.max}</b>
+        <b>${u.icon} ${u.name}</b>
         <small>${u.desc}</small>
+        <div class="lvl-dots">${Array.from({length:u.max}, (_,i) =>
+          `<div class="dot ${i<lvl?'on':''}"></div>`).join('')}</div>
       </div>
-      <button class="btn buy" ${(!canBuy) ? 'disabled' : ''} data-upgrade="${key}">
-        ${maxed ? 'MAX' : '🪙 ' + price}
+      <button class="btn small" ${!canBuy?'disabled':''} data-upgrade="${key}">
+        ${maxed?'MAX':'🪙 '+price}
       </button>`;
     list.appendChild(row);
   }
 
-  // корабли
-  const shipHeader = document.createElement('h2');
-  shipHeader.textContent = '🚀 Корабли';
-  shipHeader.style.fontSize = '16px';
-  shipHeader.style.marginTop = '8px';
-  list.appendChild(shipHeader);
+  const t2 = document.createElement('div');
+  t2.className = 'section-title'; t2.textContent = '🚀 Корабли';
+  list.appendChild(t2);
 
   for (const id in SHIPS) {
     const s = SHIPS[id];
     const owned = save.ownedShips.includes(id);
     const active = save.ship === id;
     const canBuy = !owned && save.coins >= s.price;
-
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = `
       <div class="info">
-        <b>${s.name} ${active ? '✅' : ''}</b>
+        <b>${s.name} ${active?'✓':''}</b>
         <small>${s.desc}</small>
       </div>
-      <button class="btn buy" ${owned ? (active ? 'disabled' : '') : (canBuy ? '' : 'disabled')} data-ship="${id}">
-        ${active ? 'АКТИВЕН' : owned ? 'ВЫБРАТЬ' : '🪙 ' + s.price}
+      <button class="btn small" ${(owned && active)||(!owned&&!canBuy)?'disabled':''} data-ship="${id}">
+        ${active?'АКТИВЕН':owned?'ВЫБРАТЬ':'🪙 '+s.price}
       </button>`;
     list.appendChild(row);
   }
 
-  // обработчики
-  list.querySelectorAll('[data-upgrade]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.upgrade;
-      const price = upgradePrice(key);
-      if (save.coins >= price && (save.upgrades[key] || 0) < UPGRADES[key].max) {
-        save.coins -= price;
-        save.upgrades[key] = (save.upgrades[key] || 0) + 1;
-        beep(660, 0.1, 'sine', 0.05);
-        persist();
-        renderShop();
-      }
-    });
-  });
-  list.querySelectorAll('[data-ship]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.ship;
-      if (save.ownedShips.includes(id)) {
-        save.ship = id; persist(); renderShop(); renderSettings();
-      } else if (save.coins >= SHIPS[id].price) {
-        save.coins -= SHIPS[id].price;
-        save.ownedShips.push(id);
-        save.ship = id;
-        beep(880, 0.15, 'sine', 0.06);
-        persist(); renderShop(); renderSettings();
-      }
-    });
-  });
+  list.querySelectorAll('[data-upgrade]').forEach(btn => btn.addEventListener('click', () => {
+    const key = btn.dataset.upgrade;
+    const price = upgradePrice(key);
+    if (save.coins >= price && (save.upgrades[key]||0) < UPGRADES[key].max) {
+      save.coins -= price;
+      save.upgrades[key] = (save.upgrades[key]||0) + 1;
+      beep(660, 0.1, 'sine', 0.05);
+      persist(); renderShop();
+    }
+  }));
+  list.querySelectorAll('[data-ship]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.ship;
+    if (save.ownedShips.includes(id)) {
+      save.ship = id; persist(); renderShop(); renderSettings();
+    } else if (save.coins >= SHIPS[id].price) {
+      save.coins -= SHIPS[id].price;
+      save.ownedShips.push(id); save.ship = id;
+      beep(880, 0.15, 'sine', 0.06);
+      persist(); renderShop(); renderSettings();
+    }
+  }));
 }
 
 /* =========================================================
-   НАСТРОЙКИ
+   SETTINGS
    ========================================================= */
 function renderSettings() {
   $('toggleSound').textContent = save.sound ? 'ВКЛ' : 'ВЫКЛ';
   $('toggleVibro').textContent = save.vibro ? 'ВКЛ' : 'ВЫКЛ';
-
   const list = $('shipList');
   list.innerHTML = '';
   for (const id in SHIPS) {
     const s = SHIPS[id];
     const owned = save.ownedShips.includes(id);
     const active = save.ship === id;
-
     const card = document.createElement('div');
-    card.className = 'shipCard' + (active ? ' active' : '') + (owned ? '' : ' locked');
+    card.className = 'shipCard' + (active?' active':'') + (owned?'':' locked');
     const cv = document.createElement('canvas');
-    cv.width = 70; cv.height = 70;
+    cv.width = 64 * DPR; cv.height = 64 * DPR;
     drawShipPreview(cv, s);
     card.appendChild(cv);
     const label = document.createElement('div');
-    label.innerHTML = `<b>${s.name}</b>` + (owned ? '' : `<div class="lock">🪙 ${s.price}</div>`);
+    label.innerHTML = `<b>${s.name}</b>` + (owned?'':`<span class="lock">🪙 ${s.price}</span>`);
     card.appendChild(label);
-
-    if (owned) {
-      card.addEventListener('click', () => {
-        save.ship = id; persist(); renderSettings();
-      });
-    }
+    if (owned) card.addEventListener('click', () => { save.ship = id; persist(); renderSettings(); });
     list.appendChild(card);
   }
 }
 
-/* ---------- Превью корабля в настройках ---------- */
 function drawShipPreview(canvasEl, ship) {
   const c = canvasEl.getContext('2d');
-  const w = canvasEl.width, h = canvasEl.height;
+  c.scale(DPR, DPR);
+  const w = canvasEl.width/DPR, h = canvasEl.height/DPR;
   c.clearRect(0, 0, w, h);
-  c.save();
-  c.translate(w / 2, h / 2);
-  const r = 22;
+  c.save(); c.translate(w/2, h/2);
+  const r = 20;
   c.fillStyle = ship.color;
-  c.strokeStyle = '#ffe81f';
-  c.lineWidth = 2;
-
+  c.strokeStyle = '#fff';
+  c.lineWidth = 1.5;
+  c.shadowColor = ship.color; c.shadowBlur = 12;
   if (ship.shape === 'falcon') {
-    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#666'; c.fillRect(-r, -3, r * 2, 6);
+    c.beginPath(); c.arc(0,0,r,0,Math.PI*2); c.fill(); c.stroke();
+    c.shadowBlur = 0;
+    c.fillStyle = '#4a5268'; c.fillRect(-r,-3,r*2,6);
   } else if (ship.shape === 'xwing') {
-    c.beginPath();
-    c.moveTo(0, -r); c.lineTo(r, r); c.lineTo(0, r * 0.5); c.lineTo(-r, r);
+    c.beginPath(); c.moveTo(0,-r); c.lineTo(r,r); c.lineTo(0,r*0.5); c.lineTo(-r,r);
     c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#c00'; c.fillRect(-2, -r, 4, r * 2);
   } else if (ship.shape === 'tie') {
-    c.fillRect(-r, -r * 0.6, 6, r * 1.2);
-    c.fillRect(r - 6, -r * 0.6, 6, r * 1.2);
-    c.beginPath(); c.arc(0, 0, r * 0.55, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillRect(-r,-r*0.6,6,r*1.2); c.fillRect(r-6,-r*0.6,6,r*1.2);
+    c.beginPath(); c.arc(0,0,r*0.55,0,Math.PI*2); c.fill(); c.stroke();
   } else if (ship.shape === 'destroyer') {
-    c.beginPath();
-    c.moveTo(0, -r); c.lineTo(r, r * 0.7); c.lineTo(0, r * 0.4); c.lineTo(-r, r * 0.7);
+    c.beginPath(); c.moveTo(0,-r); c.lineTo(r,r*0.7); c.lineTo(0,r*0.4); c.lineTo(-r,r*0.7);
     c.closePath(); c.fill(); c.stroke();
   }
   c.restore();
 }
 
 /* =========================================================
-   ПРИВЯЗКА КНОПОК
+   BUTTONS
    ========================================================= */
 $('btnPlay').addEventListener('click', startGame);
 $('btnShop').addEventListener('click', () => showScreen('shopScreen'));
@@ -924,7 +1129,11 @@ $('btnSettings').addEventListener('click', () => showScreen('settingsScreen'));
 $('btnBackFromSettings').addEventListener('click', () => showScreen('menuScreen'));
 $('btnBackFromShop').addEventListener('click', () => showScreen('menuScreen'));
 $('btnResume').addEventListener('click', togglePause);
-$('btnQuit').addEventListener('click', () => { Game.running = false; Game.paused = false; persist(); showScreen('menuScreen'); $('hud').classList.add('hidden'); $('pauseBtn').classList.add('hidden'); $('touchHint').classList.add('hidden'); });
+$('btnQuit').addEventListener('click', () => {
+  Game.running = false; Game.paused = false; persist();
+  $('hud').classList.add('hidden'); $('pauseBtn').classList.add('hidden'); $('touchHint').classList.add('hidden');
+  showScreen('menuScreen');
+});
 $('btnRestart').addEventListener('click', startGame);
 $('btnGameoverMenu').addEventListener('click', () => showScreen('menuScreen'));
 $('pauseBtn').addEventListener('click', togglePause);
@@ -932,7 +1141,7 @@ $('toggleSound').addEventListener('click', () => { save.sound = !save.sound; per
 $('toggleVibro').addEventListener('click', () => { save.vibro = !save.vibro; persist(); renderSettings(); });
 
 /* =========================================================
-   СТАРТ
+   START
    ========================================================= */
 showScreen('menuScreen');
 </script>
